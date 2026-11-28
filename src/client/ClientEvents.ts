@@ -12,6 +12,12 @@ export interface LoxoneClientEvents {
   authenticated: () => void;
   /** The client is fully ready to send commands. */
   ready: () => void;
+  /**
+   * A (re)connect found a newer structure on the Miniserver (after a save in Loxone Config) and
+   * reloaded it: `structure`, `items()` and `rooms` describe the new one, and handles taken
+   * before are stale. Fired right after `ready`; `statesSettled` follows once the states re-sync.
+   */
+  structureChanged: () => void;
   /** The token changed (acquired, refreshed, or auto-refreshed) — persist it to reuse after a restart. */
   tokenChanged: (info: TokenInfo) => void;
   /**

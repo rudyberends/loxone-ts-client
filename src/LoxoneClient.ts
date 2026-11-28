@@ -230,14 +230,22 @@ export class LoxoneClient extends TypedEventEmitter<LoxoneClientEvents> implemen
 
       // Load the structure as part of becoming ready, so `structure`/`items()`
       // are available the moment connect() resolves and 'ready' fires. The WS is
-      // authenticated by now, so this works before the Ready state is set.
-      if (this.options.loadStructureOnConnect && !this._structure) {
-        await this.fetchStructure();
+      // authenticated by now, so this works before the Ready state is set. On a
+      // reconnect (a Miniserver restarts after a save in Loxone Config) the loaded
+      // structure may be outdated: reload it when the Miniserver has a newer one.
+      let structureChanged = false;
+      if (this.options.loadStructureOnConnect) {
+        if (!this._structure) {
+          await this.fetchStructure();
+        } else {
+          structureChanged = await this.refreshStructureIfChanged();
+        }
       }
 
       this.wasReady = true;
       this.setState(ClientState.Ready);
       this.emit('ready');
+      if (structureChanged) this.emit('structureChanged');
 
       // Start the live stream automatically (or resume it after a reconnect).
       if (this.updatesEnabled || this.options.enableUpdatesOnConnect) {
@@ -305,6 +313,25 @@ export class LoxoneClient extends TypedEventEmitter<LoxoneClientEvents> implemen
   async loadStructure(): Promise<StructureModel> {
     this.ensureReady('load the structure file');
     return this.fetchStructure();
+  }
+
+  /**
+   * Reloads the structure when the Miniserver's (`jdev/sps/LoxAPPversion3`) differs from the loaded
+   * one's `lastModified`; true when it did. Unreadable version: reload, to be safe.
+   */
+  private async refreshStructureIfChanged(): Promise<boolean> {
+    const loaded = this._structure?.lastModified;
+    let current: string | undefined;
+    try {
+      const response = await this.connection.sendCommand('jdev/sps/LoxAPPversion3', { encrypt: false });
+      current = typeof response.value === 'string' ? response.value : undefined;
+    } catch (error) {
+      this.log.debug(`Could not read the structure version: ${(error as Error).message}`);
+    }
+    if (current !== undefined && current === loaded) return false;
+    this.log.info(`The structure changed (${loaded ?? '?'} → ${current ?? '?'}); reloading it`);
+    await this.fetchStructure();
+    return true;
   }
 
   /** Fetches + parses the structure without the ready-state guard (used during connect). */

@@ -138,6 +138,10 @@ client.on('statesSettled', () => refreshAccessories());
 
 `connect()` downloads and parses `LoxAPP3.json` for you (unless
 `loadStructureOnConnect: false`), so the parsed model is ready on `client.structure`.
+After a reconnect (the Miniserver restarts when a program is saved in Loxone Config)
+the client compares `jdev/sps/LoxAPPversion3` with the loaded structure and reloads it
+when it changed, then fires `structureChanged`: renamed, added and removed controls
+come through without restarting your process.
 Call `loadStructure()` yourself only to force a reload after a config change.
 
 ```ts
@@ -171,6 +175,7 @@ at the **item** level (see below), not via a raw event firehose. The client's ow
 | --- | --- | --- |
 | `connected` / `authenticated` / `ready` | — | Lifecycle. |
 | `statesSettled` | — | Fired once after the live stream starts when the initial state burst has quieted (a full snapshot is in). |
+| `structureChanged` | — | A reconnect found a newer structure and reloaded it; handles taken before are stale. Right after `ready`. |
 | `tokenChanged` | `TokenInfo` | The token was acquired/refreshed — persist it for reuse after a restart. |
 | `disconnected` | `reason: string` | Connection lost. |
 | `stateChanged` | `ClientState` | Lifecycle state transition. |
